@@ -1,6 +1,6 @@
 {
-  "appId": "com.indie.nitrolane2026",
-  "appName": "مسار النيترو",
+  "appId": "com.indie.nitrolane.v2",
+  "appName": "Nitro Lane",
   "webDir": "www",
   "bundledWebRuntime": false
 }
