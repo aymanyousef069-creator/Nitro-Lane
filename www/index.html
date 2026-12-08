@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مسار النيترو - Nitro Lane</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
+        canvas { display: block; margin: 0 auto; background: #2c3e50; }
+        
+        /* واجهة المستخدم العلوية */
+        #hud {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+            color: white; font-weight: bold; font-size: 16px; pointer-events: none;
+            text-shadow: 1px 1px 3px #000;
+        }
+        .hud-box { background: rgba(0,0,0,0.6); padding: 8px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); }
+        #fuelBarContainer { width: 100px; height: 12px; background: #444; border-radius: 6px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 5px; }
+        #fuelBar { width: 100%; height: 100%; background: #2ecc71; transition: width 0.1s; }
+
+        /* الشاشات المنبثقة */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white; text-align: center; z-index: 10;
+        }
+        h1 { font-size: 36px; color: #f1c40f; margin-bottom: 10px; text-shadow: 0 0 15px rgba(241, 196, 15, 0.5); }
+        p { font-size: 18px; color: #ecf0f1; margin: 5px 0; }
+        .btn {
+            background: linear-gradient(45deg, #e74c3c, #f39c12); color: white; border: none;
+            padding: 15px 40px; font-size: 22px; font-weight: bold; border-radius: 30px;
+            cursor: pointer; margin-top: 25px; box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+        .btn:active { transform: scale(0.95); }
+
+        /* أزرار التحكم السفلية */
+        #controls {
+            position: absolute; bottom: 20px; left: 15px; right: 15px;
+            display: flex; justify-content: space-between; align-items: flex-end; z-index: 5;
+        }
+        .ctrl-group { display: flex; gap: 15px; }
+        .ctrl-btn {
+            width: 70px; height: 70px; border-radius: 50%; background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5); color: white; font-size: 28px;
+            display: flex; justify-content: center; align-items: center; backdrop-filter: blur(4px);
+        }
+        .ctrl-btn:active { background: rgba(255, 255, 255, 0.5); }
+        #nitroBtn { background: rgba(231, 76, 60, 0.4); border-color: #e74c3c; font-size: 16px; font-weight: bold; }
+        #nitroBtn.active { background: #e74c3c; box-shadow: 0 0 20px #e74c3c; }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="hud-box">النقاط: <span id="score">0</span> | الأعلى: <span id="highScore">0</span></div>
+        <div class="hud-box">وقود: <div id="fuelBarContainer"><div id="fuelBar"></div></div></div>
+    </div>
+
+    <!-- شاشة البداية -->
+    <div id="startScreen" class="overlay">
+        <h1>🏎️ مسار النيترو</h1>
+        <p>تفادَ السيارات واجمع العملات والوقود!</p>
+        <p style="font-size: 14px; color: #bdc3c7;">استخدم الأزرار بالأسفل للتحكم والسرعة القصوى</p>
+        <button class="btn" onclick="startGame()">ابدأ السباق</button>
+    </div>
+
+    <!-- شاشة الخسارة -->
+    <div id="gameOverScreen" class="overlay" style="display: none;">
+        <h1 style="color: #e74c3c;">💥 تحطمت السيارة!</h1>
+        <p id="deathReason">وقع حادث تصادم</p>
+        <p>نقاطك: <span id="finalScore" style="color:#f1c40f; font-weight:bold;">0</span></p>
+        <p>أعلى نتيجة: <span id="finalHighScore">0</span></p>
+        <button class="btn" onclick="startGame()">العب مرة أخرى</button>
+    </div>
+
+    <!-- أزرار التحكم -->
+    <div id="controls">
+        <div class="ctrl-group">
+            <div class="ctrl-btn" id="rightBtn">▶</div>
+            <div class="ctrl-btn" id="leftBtn">◀</div>
+        </div>
+        <div class="ctrl-btn" id="nitroBtn">NITRO 🔥</div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            canvas.width = Math.min(window.innerWidth, 500);
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // نظام الصوت المدمج (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration, vol = 0.1) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // متغيرات اللعبة
+        let gameState = 'start';
+        let score = 0;
+        let highScore = localStorage.getItem('nitroLaneHighScore') || 0;
+        document.getElementById('highScore').innerText = highScore;
+
+        let baseSpeed = 6;
+        let speed = 6;
+        let fuel = 100;
+        let roadOffset = 0;
+        let isNitro = false;
+
+        const player = { x: canvas.width / 2 - 22, y: canvas.height - 150, w: 44, h: 80, speedX: 0 };
+        let enemies = [];
+        let pickups = [];
+        let particles = [];
+
+        const carColors = ['#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1'];
+
+        // التحكم
+        const keys = { left: false, right: false };
+        const bindBtn = (id, key) => {
+            const el = document.getElementById(id);
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+            el.addEventListener('mousedown', () => keys[key] = true);
+            el.addEventListener('mouseup', () => keys[key] = false);
+        };
+        bindBtn('leftBtn', 'left');
+        bindBtn('rightBtn', 'right');
+
+        const nitroBtn = document.getElementById('nitroBtn');
+        const setNitro = (state) => {
+            isNitro = state;
+            nitroBtn.classList.toggle('active', state);
+            if (state && gameState === 'playing') playSound(180, 'sawtooth', 0.2, 0.08);
+        };
+        nitroBtn.addEventListener('touchstart', (e) => { e.preventDefault(); setNitro(true); });
+        nitroBtn.addEventListener('touchend', (e) => { e.preventDefault(); setNitro(false); });
+        nitroBtn.addEventListener('mousedown', () => setNitro(true));
+        nitroBtn.addEventListener('mouseup', () => setNitro(false));
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') keys.left = true;
+            if (e.key === 'ArrowRight') keys.right = true;
+            if (e.key === ' ') setNitro(true);
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') keys.left = false;
+            if (e.key === 'ArrowRight') keys.right = false;
+            if (e.key === ' ') setNitro(false);
+        });
+
+        // رسم سيارة احترافية
+        function drawCar(x, y, w, h, color, isPlayer = false) {
+            ctx.save();
+            // ظل السيارة
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(x + 5, y + 5, w, h);
+
+            // جسم السيارة
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 8);
+            ctx.fill();
+
+            // الزجاج الأمامي والخلفي
+            ctx.fillStyle = '#1e272e';
+            ctx.fillRect(x + 6, y + (isPlayer ? 18 : h - 32), w - 12, 16);
+            ctx.fillRect(x + 8, y + (isPlayer ? h - 22 : 10), w - 16, 10);
+
+            // المصابيح
+            ctx.fillStyle = isPlayer ? '#fff200' : '#ff3838';
+            ctx.fillRect(x + 4, y + (isPlayer ? 2 : h - 5), 8, 4);
+            ctx.fillRect(x + w - 12, y + (isPlayer ? 2 : h - 5), 8, 4);
+
+            // نار التيربو للاعب
+            if (isPlayer && isNitro) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#ff9f1a' : '#ff3838';
+                ctx.beginPath();
+                ctx.moveTo(x + 12, y + h);
+                ctx.lineTo(x + w / 2, y + h + 25 + Math.random() * 15);
+                ctx.lineTo(x + w - 12, y + h);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function spawnObjects() {
+            if (gameState !== 'playing') return;
+            const laneWidth = (canvas.width - 40) / 4;
+            const lane = Math.floor(Math.random() * 4);
+            const x = 20 + lane * laneWidth + (laneWidth - 44) / 2;
+
+            // منع التداخل
+            if (enemies.some(e => e.y < 140)) return;
+
+            if (Math.random() < 0.72) {
+                enemies.push({
+                    x, y: -100, w: 44, h: 80,
+                    speed: baseSpeed * (0.4 + Math.random() * 0.3),
+                    color: carColors[Math.floor(Math.random() * carColors.length)]
+                });
+            } else {
+                const isFuel = fuel < 45 || Math.random() < 0.35;
+                pickups.push({
+                    x: x + 10, y: -50, size: 24,
+                    type: isFuel ? 'fuel' : 'coin'
+                });
+            }
+        }
+
+        function createExplosion(x, y) {
