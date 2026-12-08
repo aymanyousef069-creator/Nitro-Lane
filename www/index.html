@@ -1,225 +1,71 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Nitro Lane</title>
-    <style>
-        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: Arial, Helvetica, sans-serif; }
-        canvas { display: block; margin: 0 auto; background: #2f3640; }
-        
-        /* Top HUD */
-        #hud {
-            position: absolute; top: 15px; left: 15px; right: 15px;
-            display: flex; justify-content: space-between; align-items: center;
-            color: white; font-weight: bold; font-size: 15px; pointer-events: none;
-            text-shadow: 1px 1px 3px #000; z-index: 4;
-        }
-        .hud-box { background: rgba(0,0,0,0.65); padding: 8px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); }
-        #fuelBarContainer { width: 90px; height: 12px; background: #444; border-radius: 6px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
-        #fuelBar { width: 100%; height: 100%; background: #2ecc71; }
-
-        /* Overlays */
-        .overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.82); display: flex; flex-direction: column;
-            justify-content: center; align-items: center; color: white; text-align: center;
-            z-index: 20; padding: 20px;
-        }
-        h1 { font-size: 38px; color: #f1c40f; margin-bottom: 10px; text-shadow: 0 0 15px rgba(241, 196, 15, 0.5); }
-        p { font-size: 17px; color: #ecf0f1; margin: 6px 0; }
-        .btn {
-            background: linear-gradient(45deg, #e74c3c, #f39c12); color: white; border: none;
-            padding: 18px 50px; font-size: 22px; font-weight: bold; border-radius: 30px;
-            cursor: pointer; margin-top: 25px; box-shadow: 0 5px 15px rgba(231, 76, 60, 0.5);
-            touch-action: manipulation;
-        }
-        .btn:active { transform: scale(0.95); }
-
-        /* Bottom Controls */
-        #controls {
-            position: absolute; bottom: 25px; left: 20px; right: 20px;
-            display: flex; justify-content: space-between; align-items: flex-end; z-index: 10;
-        }
-        .ctrl-group { display: flex; gap: 18px; }
-        .ctrl-btn {
-            width: 72px; height: 72px; border-radius: 50%; background: rgba(255, 255, 255, 0.25);
-            border: 2px solid rgba(255, 255, 255, 0.6); color: white; font-size: 28px;
-            display: flex; justify-content: center; align-items: center;
-        }
-        .ctrl-btn:active { background: rgba(255, 255, 255, 0.55); }
-        #nitroBtn { background: rgba(231, 76, 60, 0.45); border-color: #e74c3c; font-size: 15px; font-weight: bold; }
-        #nitroBtn.active { background: #e74c3c; box-shadow: 0 0 20px #e74c3c; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Nitro Lane</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1a1a1a;font-family:sans-serif}
+canvas{display:block;width:100%;height:100%;background:#2f3640}
+#hud{position:fixed;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;color:#fff;font-weight:bold;font-size:15px;z-index:5;pointer-events:none}
+.box{background:rgba(0,0,0,.7);padding:8px 14px;border-radius:20px;border:1px solid #555}
+#fBox{width:80px;height:12px;background:#444;border-radius:6px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:5px}
+#fBar{width:100%;height:100%;background:#2ecc71}
+.ov{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;text-align:center;z-index:999;padding:20px}
+h1{font-size:36px;color:#f1c40f;margin:0 0 10px}
+p{font-size:17px;margin:6px 0}
+.btn{background:#e74c3c;color:#fff;border:2px solid #f1c40f;padding:18px 50px;font-size:22px;font-weight:bold;border-radius:30px;margin-top:25px}
+#ctrls{position:fixed;bottom:25px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-end;z-index:10}
+.cbtn{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid #fff;color:#fff;font-size:28px;display:flex;justify-content:center;align-items:center}
+#nBtn{background:rgba(231,76,60,.5);border-color:#e74c3c;font-size:15px;font-weight:bold}
+#nBtn.act{background:#e74c3c}
+</style>
 </head>
 <body>
-
-    <div id="hud">
-        <div class="hud-box">SCORE: <span id="score">0</span> | BEST: <span id="highScore">0</span></div>
-        <div class="hud-box">FUEL <div id="fuelBarContainer"><div id="fuelBar"></div></div></div>
-    </div>
-
-    <!-- Start Screen -->
-    <div id="startScreen" class="overlay">
-        <h1>🏎️ NITRO LANE</h1>
-        <p>Dodge traffic, collect coins & grab fuel!</p>
-        <p style="font-size: 14px; color: #bdc3c7;">Use the bottom buttons to steer and boost</p>
-        <button type="button" class="btn" id="startBtn" onclick="startGame()">PLAY NOW</button>
-    </div>
-
-    <!-- Game Over Screen -->
-    <div id="gameOverScreen" class="overlay" style="display: none;">
-        <h1 style="color: #e74c3c;">💥 CRASHED!</h1>
-        <p id="deathReason">Traffic Collision</p>
-        <p>SCORE: <span id="finalScore" style="color:#f1c40f; font-weight:bold;">0</span></p>
-        <p>BEST SCORE: <span id="finalHighScore">0</span></p>
-        <button type="button" class="btn" id="restartBtn" onclick="startGame()">PLAY AGAIN</button>
-    </div>
-
-    <!-- Controls -->
-    <div id="controls">
-        <div class="ctrl-group">
-            <div class="ctrl-btn" id="leftBtn">◀</div>
-            <div class="ctrl-btn" id="rightBtn">▶</div>
-        </div>
-        <div class="ctrl-btn" id="nitroBtn">NITRO 🔥</div>
-    </div>
-
-    <canvas id="gameCanvas"></canvas>
-
-    <script>
-        var canvas = document.getElementById('gameCanvas');
-        var ctx = canvas.getContext('2d');
-
-        function resize() {
-            canvas.width = Math.min(window.innerWidth, 500);
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resize);
-        resize();
-
-        // Safe Storage Helpers
-        function getSavedScore() {
-            try { return parseInt(localStorage.getItem('nitroLaneHighScore')) || 0; } catch (e) { return 0; }
-        }
-        function saveScore(val) {
-            try { localStorage.setItem('nitroLaneHighScore', val); } catch (e) {}
-        }
-
-        // Safe Audio System
-        var audioCtx = null;
-        function playSound(freq, type, duration, vol) {
-            if (!vol) vol = 0.1;
-            try {
-                if (!audioCtx) {
-                    var AC = window.AudioContext || window.webkitAudioContext;
-                    if (AC) audioCtx = new AC();
-                }
-                if (!audioCtx) return;
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-                var osc = audioCtx.createOscillator();
-                var gain = audioCtx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch (e) {}
-        }
-
-        // Game State
-        var gameState = 'start';
-        var score = 0;
-        var highScore = getSavedScore();
-        document.getElementById('highScore').innerText = highScore;
-
-        var baseSpeed = 6;
-        var speed = 6;
-        var fuel = 100;
-        var roadOffset = 0;
-        var isNitro = false;
-        var animId = null;
-
-        var player = { x: canvas.width / 2 - 22, y: canvas.height - 160, w: 44, h: 80 };
-        var enemies = [];
-        var pickups = [];
-        var particles = [];
-
-        var carColors = ['#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1'];
-
-        // Steering Controls
-        var keys = { left: false, right: false };
-        function bindBtn(id, key) {
-            var el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('touchstart', function(e) { e.preventDefault(); keys[key] = true; }, { passive: false });
-            el.addEventListener('touchend', function(e) { e.preventDefault(); keys[key] = false; }, { passive: false });
-            el.addEventListener('mousedown', function() { keys[key] = true; });
-            el.addEventListener('mouseup', function() { keys[key] = false; });
-            el.addEventListener('mouseleave', function() { keys[key] = false; });
-        }
-        bindBtn('leftBtn', 'left');
-        bindBtn('rightBtn', 'right');
-
-        var nitroBtn = document.getElementById('nitroBtn');
-        function setNitro(state) {
-            isNitro = state;
-            if (state) nitroBtn.classList.add('active');
-            else nitroBtn.classList.remove('active');
-            if (state && gameState === 'playing') playSound(180, 'sawtooth', 0.2, 0.08);
-        }
-        nitroBtn.addEventListener('touchstart', function(e) { e.preventDefault(); setNitro(true); }, { passive: false });
-        nitroBtn.addEventListener('touchend', function(e) { e.preventDefault(); setNitro(false); }, { passive: false });
-        nitroBtn.addEventListener('mousedown', function() { setNitro(true); });
-        nitroBtn.addEventListener('mouseup', function() { setNitro(false); });
-
-        window.addEventListener('keydown', function(e) {
-            if (e.key === 'ArrowLeft') keys.left = true;
-            if (e.key === 'ArrowRight') keys.right = true;
-            if (e.key === ' ') setNitro(true);
-        });
-        window.addEventListener('keyup', function(e) {
-            if (e.key === 'ArrowLeft') keys.left = false;
-            if (e.key === 'ArrowRight') keys.right = false;
-            if (e.key === ' ') setNitro(false);
-        });
-
-        function drawRoad() {
-            ctx.fillStyle = '#2f3640';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            ctx.fillStyle = '#e74c3c';
-            ctx.fillRect(0, 0, 14, canvas.height);
-            ctx.fillRect(canvas.width - 14, 0, 14, canvas.height);
-
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-            ctx.lineWidth = 4;
-            ctx.setLineDash([30, 30]);
-            ctx.lineDashOffset = -roadOffset;
-            var laneW = (canvas.width - 28) / 4;
-            for (var i = 1; i < 4; i++) {
-                ctx.beginPath();
-                ctx.moveTo(14 + i * laneW, 0);
-                ctx.lineTo(14 + i * laneW, canvas.height);
-                ctx.stroke();
-            }
-            ctx.setLineDash([]);
-        }
-
-        function drawCar(x, y, w, h, color, isPlayer) {
-            ctx.save();
-            ctx.fillStyle = 'rgba(0,0,0,0.4)';
-            ctx.fillRect(x + 5, y + 5, w, h);
-
-            ctx.fillStyle = color;
-            ctx.fillRect(x, y, w, h);
-
-            ctx.fillStyle = '#1e272e';
-            ctx.fillRect(x + 6, y + (isPlayer ? 18 : h - 32), w - 12, 16);
-            ctx.fillRect(x + 8, y + (isPlayer ? h - 22 : 10), w - 16, 10);
-
-            ctx.fillStyle = isPlayer ? '#fff200' : '#ff3838';
+<div id="hud">
+<div class="box">SCORE: <span id="sc">0</span> | BEST: <span id="hi">0</span></div>
+<div class="box">FUEL <div id="fBox"><div id="fBar"></div></div></div>
+</div>
+<div id="sScr" class="ov">
+<h1>🏎️ NITRO LANE</h1>
+<p>Dodge traffic, collect coins & fuel!</p>
+<p style="font-size:14px;color:#bdc3c7">Tap anywhere to start</p>
+<div class="btn">PLAY NOW</div>
+</div>
+<div id="gScr" class="ov" style="display:none">
+<h1 style="color:#e74c3c">💥 CRASHED!</h1>
+<p id="rsn">Traffic Collision</p>
+<p>SCORE: <span id="fSc" style="color:#f1c40f;font-weight:bold">0</span></p>
+<p>BEST: <span id="fHi">0</span></p>
+<div class="btn">PLAY AGAIN</div>
+</div>
+<div id="ctrls">
+<div style="display:flex;gap:18px">
+<div class="cbtn" id="lBtn">◀</div>
+<div class="cbtn" id="rBtn">▶</div>
+</div>
+<div class="cbtn" id="nBtn">NITRO 🔥</div>
+</div>
+<canvas id="c"></canvas>
+<script>
+var c=document.getElementById('c'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight;
+var st='s',sc=0,hi=0,bsp=6,sp=6,fl=100,off=0,ni=0,aid=0;
+var pl={x:W/2-22,y:H-170,w:44,h:80},en=[],pk=[],cl=['#3498db','#9b59b6','#e67e22','#1abc9c','#ecf0f1'],ky={l:0,r:0};
+function go(e){if(e&&e.preventDefault)e.preventDefault();if(st=='p')return;W=c.width=innerWidth;H=c.height=innerHeight;st='p';sc=0;fl=100;bsp=6;en=[];pk=[];pl.x=W/2-22;pl.y=H-170;sScr.style.display='none';gScr.style.display='none';if(aid)cancelAnimationFrame(aid);lp()}
+sScr.ontouchstart=sScr.onclick=gScr.ontouchstart=gScr.onclick=go;
+lBtn.ontouchstart=lBtn.onmousedown=function(e){if(e.preventDefault)e.preventDefault();ky.l=1};
+lBtn.ontouchend=lBtn.onmouseup=function(){ky.l=0};
+rBtn.ontouchstart=rBtn.onmousedown=function(e){if(e.preventDefault)e.preventDefault();ky.r=1};
+rBtn.ontouchend=rBtn.onmouseup=function(){ky.r=0};
+nBtn.ontouchstart=nBtn.onmousedown=function(e){if(e.preventDefault)e.preventDefault();ni=1;nBtn.className='cbtn act'};
+nBtn.ontouchend=nBtn.onmouseup=function(){ni=0;nBtn.className='cbtn'};
+function road(){x.fillStyle='#2f3640';x.fillRect(0,0,W,H);x.fillStyle='#e74c3c';x.fillRect(0,0,14,H);x.fillRect(W-14,0,14,H);x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=4;x.setLineDash([30,30]);x.lineDashOffset=-off;var lw=(W-28)/4;for(var i=1;i<4;i++){x.beginPath();x.moveTo(14+i*lw,0);x.lineTo(14+i*lw,H);x.stroke()}x.setLineDash([])}
+function car(px,py,w,h,col,isp){x.fillStyle='rgba(0,0,0,.4)';x.fillRect(px+5,py+5,w,h);x.fillStyle=col;x.fillRect(px,py,w,h);x.fillStyle='#1e272e';x.fillRect(px+6,py+(isp?18:h-32),w-12,16);x.fillRect(px+8,py+(isp?h-22:10),w-16,10);x.fillStyle=isp?'#fff200':'#ff3838';x.fillRect(px+4,py+(isp?2:h-5),8,4);x.fillRect(px+w-12,py+(isp?2:h-5),8,4);if(isp&&ni){x.fillStyle='#ff9f1a';x.beginPath();x.moveTo(px+12,py+h);x.lineTo(px+w/2,py+h+30);x.lineTo(px+w-12,py+h);x.fill()}}
+function spw(){if(st!='p')return;var lw=(W-28)/4,ln=Math.floor(Math.random()*4),px=14+ln*lw+(lw-44)/2;for(var i=0;i<en.length;i++)if(en[i].y<140)return;if(Math.random()<.72)en.push({x:px,y:-100,w:44,h:80,sp:bsp*(.4+Math.random()*.3),c:cl[Math.floor(Math.random()*cl.length)]});else pk.push({x:px+10,y:-50,t:(fl<45||Math.random()<.35)?'f':'c'})}
+function over(r){st='o';if(Math.floor(sc)>hi){hi=Math.floor(sc);document.getElementById('hi').innerText=hi}rsn.innerText=r;fSc.innerText=Math.floor(sc);fHi.innerText=hi;gScr.style.display='flex'}
+function lp(){if(st!='p')return;sp=ni?bsp*1.7:bsp;bsp+=.002;sc+=sp*.05;fl-=ni?.14:.07;document.getElementById('sc').innerText=Math.floor(sc);fBar.style.width=Math.max(0,fl)+'%';fBar.style.background=fl<25?'#e74c3c':'#2ecc71';if(fl<=0){over('Out of Fuel!');return}off=(off+sp)%60;road();if(ky.l&&pl.x>18)pl.x-=6.5;if(ky.r&&pl.x<W-pl.w-18)pl.x+=6.5;car(pl.x,pl.y,pl.w,pl.h,'#e74c3c',1);for(var i=pk.length-1;i>=0;i--){var p=pk[i];p.y+=sp;x.fillStyle=p.t=='f'?'#2ecc71':'#f1c40f';x.beginPath();x.arc(p.x+12,p.y+12,14,0,6.28);x.fill();x.fillStyle='#000';x.font='bold 14px sans-serif';x.fillText(p.t=='f'?'F':'$',p.x+7,p.y+17);if(pl.x<p.x+26&&pl.x+pl.w>p.x&&pl.y<p.y+26&&pl.y+pl.h>p.y){if(p.t=='f')fl=Math.min(100,fl+35);else sc+=50;pk.splice(i,1)}else if(p.y>H)pk.splice(i,1)}for(var j=en.length-1;j>=0;j--){var e=en[j];e.y+=sp-e.sp;car(e.x,e.y,e.w,e.h,e.c,0);if(pl.x+4<e.x+e.w-4&&pl.x+pl.w-4>e.x+4&&pl.y+4<e.y+e.h-4&&pl.y+pl.h-4>e.y+4){over('Traffic Collision!');return}if(e.y>H+100)en.splice(j,1)}aid=requestAnimationFrame(lp)}
+road();car(pl.x,pl.y,pl.w,pl.h,'#e74c3c',1);setInterval(spw,650);
+</script>
+</body>
+</html>
