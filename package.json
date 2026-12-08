@@ -1,0 +1,13 @@
+{
+  "name": "nitro-lane",
+  "version": "1.0.0",
+  "description": "Nitro Lane Racing Game",
+  "scripts": {
+    "build": "echo 'Building web assets...'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
