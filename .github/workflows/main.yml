@@ -43,21 +43,25 @@ jobs:
           img.save("icon-512.png")
           '
 
-      - name: Build Android APK with Custom Icon
+      - name: Build Signed Release APK
         run: |
           npm install
           npx cap add android
           npx cap sync android
           find android/app/src/main/res -name "ic_launcher*.png" -exec cp icon-512.png {} \;
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          keytool -genkey -v -keystore release.keystore -alias nitrokey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=NitroLane, OU=Dev, O=Ochre, L=Cairo, S=Cairo, C=EG"
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks ../release.keystore --ks-key-alias nitrokey --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app-release-aligned.apk
 
       - name: Upload APK and Store Icon
         uses: actions/upload-artifact@v4
         with:
-          name: Nitro-Lane-Amazon-Final
+          name: Nitro-Lane-Amazon-Ready
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app-release-signed.apk
             icon-512.png
