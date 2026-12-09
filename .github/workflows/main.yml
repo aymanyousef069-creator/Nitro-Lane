@@ -23,17 +23,40 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Android APK
+      - name: Generate Custom Race Car Icon
+        run: |
+          python3 -c '
+          from PIL import Image, ImageDraw
+          img = Image.new("RGBA", (512, 512), (47, 54, 64, 255))
+          d = ImageDraw.Draw(img)
+          d.rectangle([0, 0, 32, 512], fill=(231, 76, 60, 255))
+          d.rectangle([480, 0, 512, 512], fill=(231, 76, 60, 255))
+          for y in range(20, 512, 90):
+              d.rectangle([248, y, 264, y+50], fill=(255, 255, 255, 180))
+          d.polygon([(210, 410), (256, 495), (302, 410)], fill=(255, 159, 26, 255))
+          d.rounded_rectangle([176, 110, 336, 410], radius=24, fill=(231, 76, 60, 255))
+          d.rectangle([196, 175, 316, 235], fill=(30, 39, 46, 255))
+          d.rectangle([204, 335, 308, 375], fill=(30, 39, 46, 255))
+          d.rectangle([190, 118, 222, 134], fill=(255, 242, 0, 255))
+          d.rectangle([290, 118, 322, 134], fill=(255, 242, 0, 255))
+          img.save("icon-512.png")
+          '
+
+      - name: Build Android APK with Custom Icon
         run: |
           npm install
           npx cap add android
           npx cap sync android
+          find android/app/src/main/res -name "ic_launcher*.png" -exec cp icon-512.png {} \;
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK and Store Icon
         uses: actions/upload-artifact@v4
         with:
-          name: Nitro-Lane-Ready
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Nitro-Lane-Amazon-Final
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            icon-512.png
