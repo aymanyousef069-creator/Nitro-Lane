@@ -25,6 +25,7 @@ jobs:
 
       - name: Generate Custom Race Car Icon
         run: |
+          pip install pillow
           python3 -c '
           from PIL import Image, ImageDraw
           img = Image.new("RGBA", (512, 512), (47, 54, 64, 255))
